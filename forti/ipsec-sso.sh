@@ -40,7 +40,7 @@ case "$UIDV" in *[!0-9A-Fa-f]*) log "TUNEL_FALHOU: UID invalido"; exit 2 ;; esac
 case "$PSK_B64$TOKEN_B64" in *[!A-Za-z0-9+/=]*) log "TUNEL_FALHOU: credencial invalida"; exit 2 ;; esac
 
 IP_ETH0=$(ip -o -4 addr show eth0 | awk '{split($4, a, "/"); print a[1]; exit}')
-# o DNS do Docker, antes de o strongSwan (plugin resolve) pôr os da VPN (ver dns_so_da_vpn)
+# o DNS do Docker, antes de a VPN subir (ver dns_so_da_vpn)
 DNS_DOCKER=$(sed -n 's/^nameserver[[:space:]]*\([^[:space:]#]*\).*/\1/p' /etc/resolv.conf)
 if [ -z "$IP_ETH0" ]; then
   log "ERRO: o container esta sem endereco na eth0"
@@ -52,6 +52,8 @@ ID_LOCAL=""
 
 umask 077
 mkdir -p /etc/swanctl/conf.d /etc/strongswan.d
+mkdir -p /run/charon-dns
+chown ipsec:ipsec /run/charon-dns 2>/dev/null || true
 cat > /etc/strongswan.d/zz-tunel.conf <<EOF
 charon {
   filelog {
@@ -69,6 +71,13 @@ charon {
   syslog {
     daemon {
       default = -1
+    }
+  }
+  # o charon do Alpine roda como o usuario ipsec, que nao grava no /etc/resolv.conf (root):
+  # ali da "adding DNS server failed". Ele grava numa pasta dele; o dns_so_da_vpn copia de la.
+  plugins {
+    resolve {
+      file = /run/charon-dns/resolv.conf
     }
   }
 }
@@ -159,7 +168,7 @@ IP_VPN=$(swanctl --list-sas --raw 2>/dev/null | sed -n 's/.*local-vips=\[\([0-9.
 [ -n "$IP_VPN" ] || falhou "o tunel caiu logo depois de subir"
 
 . /proxies.sh
-dns_so_da_vpn "$DNS_DOCKER"
+dns_so_da_vpn "$DNS_DOCKER" /run/charon-dns/resolv.conf
 subir_proxies "$IP_ETH0"
 
 log "TUNEL_OK ip=$IP_VPN"
