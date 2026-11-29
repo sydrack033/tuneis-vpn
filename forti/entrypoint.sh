@@ -33,6 +33,8 @@ fi
 # conexões das portas publicadas). Lidos antes de a VPN mexer nas rotas.
 IP_ETH0=$(ip -o -4 addr show eth0 | awk '{split($4, a, "/"); print a[1]; exit}')
 GW_DOCKER=$(ip -4 route show default dev eth0 | awk '{print $3; exit}')
+# o DNS do Docker, antes de a VPN pôr os dela (ver dns_so_da_vpn no proxies.sh)
+DNS_DOCKER=$(sed -n 's/^nameserver[[:space:]]*\([^[:space:]#]*\).*/\1/p' /etc/resolv.conf)
 if [ -z "$IP_ETH0" ]; then
   log "ERRO: o container esta sem endereco na eth0"
   exit 2
@@ -104,6 +106,7 @@ if [ -n "$GW_DOCKER" ]; then
 fi
 
 . /proxies.sh
+dns_so_da_vpn "$DNS_DOCKER"
 subir_proxies "$IP_ETH0"
 
 log "TUNEL_OK ip=$IP_VPN"

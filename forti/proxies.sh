@@ -3,6 +3,24 @@
 # do Windows. Do lado da VPN ninguém consegue usar este container como proxy.
 #   subir_proxies <ip da eth0>
 #     SOCKS5 na 1080, HTTP na 8888 e um repasse TCP por item de FORWARDS ("local=host:porta ...")
+#   dns_so_da_vpn "<nameservers do Docker, lidos antes de a VPN subir>"
+#     A VPN poe os DNS dela no topo do /etc/resolv.conf e o do Docker continua embaixo. O
+#     resolvedor do Alpine (musl) pergunta a TODOS ao mesmo tempo e fica com a primeira resposta:
+#     o do Docker, fora da VPN, responde "nao existe" antes e os nomes internos do cliente falham.
+#     Com DNS da VPN, ficam so eles (e o search). Sem DNS da VPN, nada muda.
+dns_so_da_vpn() {
+  novos=""
+  for ns in $(sed -n 's/^nameserver[[:space:]]*\([^[:space:]#]*\).*/\1/p' /etc/resolv.conf); do
+    case " $(echo $1) " in *" $ns "*) ;; *) novos="$novos $ns" ;; esac
+  done
+  [ -n "$novos" ] || return 0
+  busca=$(grep -E '^(search|domain)[[:space:]]' /etc/resolv.conf | head -n 1)
+  { for ns in $novos; do echo "nameserver $ns"; done; [ -n "$busca" ] && echo "$busca"; } > /run/resolv.vpn
+  # o resolv.conf e montado pelo Docker: escreve por cima (trocar o arquivo nao funciona)
+  cat /run/resolv.vpn > /etc/resolv.conf
+  log "DNS da VPN: $(echo $novos | wc -w) servidor(es)"
+}
+
 subir_proxies() {
   microsocks -i "$1" -p 1080 >/dev/null 2>&1 &
 
