@@ -1,0 +1,96 @@
+# tuneis-vpn
+
+Túneis de VPN por cliente, cada um isolado num container do Docker. Feito para quem dá suporte
+SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a toda hora.
+
+- A VPN do cliente roda **dentro do container**. A internet do Windows não passa por ela, e dá
+  para ter vários clientes no ar ao mesmo tempo.
+- No Windows cada túnel aparece só como portas em `127.0.0.1`:
+  - **proxy SOCKS5** (navegador, Eclipse) e **proxy HTTP** (`HTTP_PROXY` / `HTTPS_PROXY`);
+  - um **repasse TCP por sistema SAP**: no SAP Logon, servidor `127.0.0.1` e a instância do
+    repasse; no RFC, `ashost 127.0.0.1` e o `sysnr`.
+- Hoje cobre a **VPN SSL do FortiGate** com usuário + senha (+ FortiToken por push ou código),
+  pelo [openfortivpn](https://github.com/adrienverge/openfortivpn). VPN com login SSO/SAML no
+  navegador (IPsec do FortiClient) continua no FortiClient.
+
+O [SAP MCP Hub](https://github.com/sydrack033/sap-mcp-hub) é a tela deste projeto: aponte o Hub
+para esta pasta e cada cliente ganha um toggle liga/desliga. O `tunel.ps1` faz o mesmo pela linha
+de comando, e os dois mexem no mesmo container.
+
+## Precisa de
+
+- Windows 10/11 com **Docker Desktop** (backend WSL2). A imagem é montada na primeira conexão:
+  cerca de 1 minuto e 160 MB, uma vez só.
+- Nada mais: sem FortiClient e sem instalar nada no Windows além do Docker.
+
+## Instalar
+
+```powershell
+git clone https://github.com/sydrack033/tuneis-vpn "$HOME\tuneis-vpn"
+```
+
+Sem git: baixe o ZIP em **Code › Download ZIP** e extraia em `%USERPROFILE%\tuneis-vpn`.
+
+No SAP MCP Hub: **Configurações › Túneis de VPN**. A pasta `%USERPROFILE%\tuneis-vpn` é achada
+sozinha. Em outro lugar, use **Procurar…**.
+
+## Um túnel por cliente
+
+Cada túnel é um arquivo `clientes\<nome>.env`. O jeito fácil é o Hub: tela do cliente › **Túnel VPN
+› Novo túnel**. À mão, copie `clientes\exemplo.env.modelo` para `clientes\<nome>.env` e troque:
+
+| Campo | De onde vem |
+|---|---|
+| `VPN_GATEWAY`, `VPN_PORT` | o perfil do cliente no FortiClient |
+| `VPN_USER` | o seu usuário da VPN do cliente |
+| `VPN_TRUSTED_CERT` | só se o certificado do gateway não for de CA pública (veja abaixo) |
+| `SOCKS_PORT`, `HTTP_PORT` | portas livres no seu Windows, diferentes das dos outros túneis |
+| `REPASSE` | um por sistema: `porta_local host:porta  # SID` (GUI 32NN, RFC 33NN) |
+
+A senha **nunca** fica no `.env`. Ela é digitada na hora de ligar. No Hub dá para guardá-la cifrada
+pelo Windows, e no `tunel.ps1` com `senha <nome>`.
+
+**Certificado:** gateway com certificado de fábrica do FortiGate (não é de CA pública) recusa a
+primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e cole em
+`VPN_TRUSTED_CERT`. O Hub lê esse valor do gateway com um botão.
+
+## Pela linha de comando
+
+```powershell
+.\tunel.ps1 status
+.\tunel.ps1 subir acme          # pede a senha e o código do token; mostra as portas no final
+.\tunel.ps1 navegador acme      # Chrome/Edge com perfil próprio, saindo pela VPN
+.\tunel.ps1 testar acme sapdev.acme.example 3200
+.\tunel.ps1 log acme
+.\tunel.ps1 descer acme
+```
+
+## Problemas comuns
+
+| Sintoma | O que fazer |
+|---|---|
+| Docker Desktop não abre ou fecha com erro de `engine.sock` / "Não é possível o acesso ao arquivo" | Feche o Docker e abra pelo menu Iniciar (não a partir de um terminal de outro app). Se não resolver, renomeie `%LOCALAPPDATA%\Docker\run` e `%LOCALAPPDATA%\docker-secrets-engine` e abra de novo. **Não** use "Reset to factory defaults" |
+| "O kernel do Docker recusou o PPP" | Ligue de novo: o `ppp_async` é carregado a cada conexão. Se repetir, reinicie o Docker Desktop |
+| "O certificado do gateway mudou" | Confirme o novo valor com a TI do cliente e troque `VPN_TRUSTED_CERT` |
+| "Usuário, senha ou código recusados" | Confira antes de tentar de novo: tentativas erradas contam para o bloqueio do usuário no gateway |
+| Nome do servidor não responde, mas o IP sim | O DNS da VPN não chegou ao container: troque o nome pelo IP no `REPASSE` |
+| Porta já em uso | Outro túnel ou programa usa a porta: troque no `.env` ou desligue o outro |
+
+## Como funciona
+
+- `forti\Dockerfile` + `forti\entrypoint.sh`: Debian + openfortivpn + microsocks (SOCKS) +
+  tinyproxy (HTTP) + socat (repasses). Os proxies escutam só no lado do Docker: ninguém da rede do
+  cliente usa o container como proxy.
+- `forti\IMAGEM`: a etiqueta da imagem. O `tunel.ps1` e o Hub leem esse arquivo. Mudou algo em
+  `forti\`, suba a etiqueta (ex.: `tunel-forti:4`) e os dois reconstroem a imagem na próxima conexão.
+- A senha chega ao container por um arquivo em `segredos\` restrito ao seu usuário do Windows,
+  montado só para leitura e apagado assim que o gateway aceita. O código do FortiToken vai só
+  naquela conexão.
+- O container roda com `NET_ADMIN` + `/dev/ppp`. O `ppp_async` é carregado por um container
+  auxiliar `--privileged` de vida curta, porque o kernel do Docker Desktop vem sem ele.
+
+## O que nunca entra no repositório
+
+`clientes\*.env`, `segredos\` e logs estão no `.gitignore`. Antes de mandar mudança, confira que
+nenhum gateway, host, IP, usuário ou certificado de cliente foi parar em `forti\`, no `tunel.ps1`
+ou nos `.md`.

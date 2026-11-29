@@ -1,0 +1,5 @@
+# O entrypoint roda no Linux do container: sempre LF.
+*.sh text eol=lf
+# O tunel.ps1 roda no Windows PowerShell 5.1: CRLF e UTF-8 com BOM (sem o BOM os acentos quebram).
+*.ps1 text eol=crlf
+Dockerfile text eol=lf

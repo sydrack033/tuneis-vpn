@@ -1,0 +1,7 @@
+# Configuracao de cliente e senha nunca entram no repositorio.
+# So o modelo (clientes/exemplo.env.modelo) e versionado.
+clientes/*.env
+segredos/
+*.senha
+*.log
+NOTAS-LOCAIS.md
