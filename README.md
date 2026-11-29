@@ -9,9 +9,16 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
   - **proxy SOCKS5** (navegador, Eclipse) e **proxy HTTP** (`HTTP_PROXY` / `HTTPS_PROXY`);
   - um **repasse TCP por sistema SAP**: no SAP Logon, servidor `127.0.0.1` e a instância do
     repasse; no RFC, `ashost 127.0.0.1` e o `sysnr`.
-- Hoje cobre a **VPN SSL do FortiGate** com usuário + senha (+ FortiToken por push ou código),
-  pelo [openfortivpn](https://github.com/adrienverge/openfortivpn). VPN com login SSO/SAML no
-  navegador (IPsec do FortiClient) continua no FortiClient.
+- Dois tipos de VPN do FortiGate, na mesma imagem (Alpine, ~40 MB):
+  - **VPN SSL com usuário + senha** (+ FortiToken por push ou código), pelo
+    [openfortivpn](https://github.com/adrienverge/openfortivpn): `TIPO=forti-ssl`;
+  - **IPsec IKEv2 com login SSO no navegador** (o "SAML" do FortiClient), pelo
+    [strongSwan](https://www.strongswan.org/): `TIPO=forti-ipsec-sso`. O login acontece no
+    navegador e o token chega ao container; quem faz isso é o SAP MCP Hub (o `tunel.ps1` só
+    mostra o estado, o log e desliga). O método de login segue o que o FortiClient faz, como
+    mapeado pelos projetos abertos [archway-vpn](https://github.com/swolley/archway-vpn) e
+    [fortigate-saml-vpn](https://github.com/quincampoix/fortigate-saml-vpn): não é um protocolo
+    documentado pela Fortinet.
 
 O [SAP MCP Hub](https://github.com/sydrack033/sap-mcp-hub) é a tela deste projeto: aponte o Hub
 para esta pasta e cada cliente ganha um toggle liga/desliga. O `tunel.ps1` faz o mesmo pela linha
@@ -49,6 +56,11 @@ Cada túnel é um arquivo `clientes\<nome>.env`. O jeito fácil é o Hub: tela d
 
 A senha **nunca** fica no `.env`. Ela é digitada na hora de ligar. No Hub dá para guardá-la cifrada
 pelo Windows, e no `tunel.ps1` com `senha <nome>`.
+
+**IPsec com login SSO** (`TIPO=forti-ipsec-sso`): no lugar de `VPN_USER`/`VPN_PORT`/certificado,
+`VPN_SSO_PORT` (a "SSO port" do perfil no FortiClient, normalmente 1001) e `VPN_LOCALID` (o
+"Local ID" do perfil, se houver). A chave pré-compartilhada (PSK) vem da TI do cliente e fica
+cifrada no Hub, nunca no `.env`. Ao ligar, o Hub abre o login no seu navegador e o túnel sobe sozinho.
 
 **Certificado:** gateway com certificado de fábrica do FortiGate (não é de CA pública) recusa a
 primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e cole em

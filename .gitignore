@@ -1,7 +1,11 @@
 # Configuracao de cliente e senha nunca entram no repositorio.
-# So o modelo (clientes/exemplo.env.modelo) e versionado.
-clientes/*.env
+# Da pasta clientes so o modelo e versionado (qualquer outro arquivo, inclusive
+# copias como "acme.env.antigo", fica de fora).
+clientes/*
+!clientes/exemplo.env.modelo
 segredos/
 *.senha
+*.psk
 *.log
 NOTAS-LOCAIS.md
+.claude/

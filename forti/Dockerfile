@@ -1,16 +1,31 @@
-# Túnel FortiGate (VPN SSL) isolado num container.
-# openfortivpn faz a VPN; microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente;
-# socat repassa portas fixas (SAP GUI 32NN, RFC 33NN) para quem não fala proxy.
-# kmod (modprobe) é usado só pelo container auxiliar que carrega o ppp_async no kernel
-# do Docker Desktop; o container do túnel em si roda só com NET_ADMIN + /dev/ppp.
-FROM debian:trixie-slim
+# Túnel de VPN de cliente isolado num container (Alpine, imagem pequena).
+#   TIPO=forti-ssl        VPN SSL do FortiGate com usuário + senha (+ FortiToken): openfortivpn
+#   TIPO=forti-ipsec-sso  IPsec IKEv2 do FortiGate com login SSO (SAML): strongSwan; o login no
+#                         navegador é feito fora (SAP MCP Hub) e chega aqui como UID + token
+# Nos dois: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
+# portas fixas (SAP GUI 32NN, RFC 33NN) para quem não fala proxy.
+# kmod (modprobe) é usado só pelo container auxiliar que carrega ppp_async / esp4 no kernel do
+# Docker Desktop; o container do túnel roda só com NET_ADMIN (+ /dev/ppp na VPN SSL).
 
-RUN apt-get update \
- && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      openfortivpn ppp microsocks tinyproxy socat tini iproute2 ca-certificates kmod \
- && rm -rf /var/lib/apt/lists/*
+# openfortivpn e microsocks não têm pacote no Alpine estável: compilados aqui, em versões fixas.
+FROM alpine:3.22 AS build
+RUN apk add --no-cache build-base autoconf automake pkgconf openssl-dev ppp-daemon git
+ARG OPENFORTIVPN=v1.23.1
+ARG MICROSOCKS=v1.0.5
+RUN git clone --depth 1 -b "$OPENFORTIVPN" https://github.com/adrienverge/openfortivpn /src/openfortivpn \
+ && cd /src/openfortivpn && ./autogen.sh \
+ && ./configure --prefix=/usr --sysconfdir=/etc --with-pppd=/usr/sbin/pppd \
+ && make -j"$(nproc)" && make install DESTDIR=/out
+RUN git clone --depth 1 -b "$MICROSOCKS" https://github.com/rofl0r/microsocks /src/microsocks \
+ && make -C /src/microsocks && install -D -m 0755 /src/microsocks/microsocks /out/usr/bin/microsocks
 
-COPY entrypoint.sh /entrypoint.sh
-RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
+FROM alpine:3.22
+# coreutils e sed do GNU: o entrypoint usa "tail --pid" e "sed -u", que o busybox não tem
+RUN apk add --no-cache ppp-daemon libssl3 strongswan tinyproxy socat iproute2 tini kmod \
+      coreutils sed ca-certificates
+COPY --from=build /out/ /
+COPY entrypoint.sh ipsec-sso.sh proxies.sh /
+RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /proxies.sh \
+ && chmod +x /entrypoint.sh /ipsec-sso.sh
 
-ENTRYPOINT ["/usr/bin/tini", "--", "/entrypoint.sh"]
+ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

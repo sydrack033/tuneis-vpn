@@ -11,6 +11,12 @@ set -eu
 
 log() { echo "[tunel] $*"; }
 
+# IPsec com login SSO tem o seu próprio caminho (strongSwan). Sem TIPO (o SAP MCP Hub até a
+# 1.0.33 e o tunel.ps1 antigo não mandam) é a VPN SSL de sempre.
+case "${TIPO:-forti-ssl}" in
+  forti-ipsec-sso) exec /ipsec-sso.sh ;;
+esac
+
 : "${VPN_GATEWAY:?defina VPN_GATEWAY}"
 : "${VPN_USER:?defina VPN_USER}"
 VPN_PORT="${VPN_PORT:-443}"
@@ -97,18 +103,8 @@ if [ -n "$GW_DOCKER" ]; then
   ip route replace "$GW_DOCKER/32" dev eth0 || log "aviso: nao consegui fixar a rota para $GW_DOCKER"
 fi
 
-microsocks -i "$IP_ETH0" -p 1080 >/dev/null 2>&1 &
-
-printf 'Port 8888\nListen %s\nTimeout 600\nMaxClients 100\nDisableViaHeader Yes\nLogLevel Warning\n' \
-  "$IP_ETH0" > /run/tinyproxy.conf
-tinyproxy -d -c /run/tinyproxy.conf >/dev/null 2>&1 &
-
-for f in ${FORWARDS:-}; do
-  lport=${f%%=*}
-  dest=${f#*=}
-  socat TCP-LISTEN:"$lport",bind="$IP_ETH0",fork,reuseaddr TCP:"$dest",connect-timeout=10 >/dev/null 2>&1 &
-  log "repasse :$lport -> $dest"
-done
+. /proxies.sh
+subir_proxies "$IP_ETH0"
 
 log "TUNEL_OK ip=$IP_VPN"
 
