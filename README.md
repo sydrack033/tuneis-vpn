@@ -9,7 +9,7 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
   - **proxy SOCKS5** (navegador, Eclipse) e **proxy HTTP** (`HTTP_PROXY` / `HTTPS_PROXY`);
   - um **repasse TCP por sistema SAP**: no SAP Logon, servidor `127.0.0.1` e a instância do
     repasse; no RFC, `ashost 127.0.0.1` e o `sysnr`.
-- Dois tipos de VPN do FortiGate, na mesma imagem (Alpine, ~40 MB):
+- Três tipos de VPN, na mesma imagem (Alpine, ~60 MB):
   - **VPN SSL com usuário + senha** (+ FortiToken por push ou código), pelo
     [openfortivpn](https://github.com/adrienverge/openfortivpn): `TIPO=forti-ssl`;
   - **IPsec IKEv2 com login SSO no navegador** (o "SAML" do FortiClient), pelo
@@ -19,6 +19,12 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
     mapeado pelos projetos abertos [archway-vpn](https://github.com/swolley/archway-vpn) e
     [fortigate-saml-vpn](https://github.com/quincampoix/fortigate-saml-vpn): não é um protocolo
     documentado pela Fortinet.
+  - **Cisco AnyConnect / Secure Client (ASA ou FTD) com login SSO** (SAML), pelo
+    [openconnect](https://www.infradead.org/openconnect/): `TIPO=cisco-anyconnect`. O SAP MCP Hub
+    faz o login numa janela dele (a conta do cliente na Microsoft ou outro provedor) e entrega ao
+    container o cookie da sessão da VPN. É o mesmo caminho dos projetos abertos
+    [openconnect-sso](https://github.com/vlaci/openconnect-sso) e
+    [openconnect-saml](https://github.com/mschabhuettl/openconnect-saml).
 
 O [SAP MCP Hub](https://github.com/sydrack033/sap-mcp-hub) é a tela deste projeto: aponte o Hub
 para esta pasta e cada cliente ganha um toggle liga/desliga. O `tunel.ps1` faz o mesmo pela linha
@@ -61,6 +67,11 @@ pelo Windows, e no `tunel.ps1` com `senha <nome>`.
 `VPN_SSO_PORT` (a "SSO port" do perfil no FortiClient, normalmente 1001) e `VPN_LOCALID` (o
 "Local ID" do perfil, se houver). A chave pré-compartilhada (PSK) vem da TI do cliente e fica
 cifrada no Hub, nunca no `.env`. Ao ligar, o Hub abre o login no seu navegador e o túnel sobe sozinho.
+
+**Cisco com login SSO** (`TIPO=cisco-anyconnect`): `VPN_GATEWAY` (o endereço do servidor no Cisco
+Secure Client, sem `https://`) e `VPN_PORT` (normalmente 443). Sem usuário nem senha no `.env`: o
+login é numa janela do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA
+pública. Gateway que pede usuário e senha no próprio Cisco (sem SSO) ainda não é suportado.
 
 **Certificado:** gateway com certificado de fábrica do FortiGate (não é de CA pública) recusa a
 primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e cole em

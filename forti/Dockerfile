@@ -2,10 +2,13 @@
 #   TIPO=forti-ssl        VPN SSL do FortiGate com usuário + senha (+ FortiToken): openfortivpn
 #   TIPO=forti-ipsec-sso  IPsec IKEv2 do FortiGate com login SSO (SAML): strongSwan; o login no
 #                         navegador é feito fora (SAP MCP Hub) e chega aqui como UID + token
-# Nos dois: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
+#   TIPO=cisco-anyconnect Cisco AnyConnect/Secure Client (ASA/FTD) com login SSO (SAML): openconnect;
+#                         o login também é feito fora e chega aqui como o cookie da sessão
+# Nos três: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
 # portas fixas (SAP GUI 32NN, RFC 33NN) para quem não fala proxy.
 # kmod (modprobe) é usado só pelo container auxiliar que carrega ppp_async / esp4 no kernel do
-# Docker Desktop; o container do túnel roda só com NET_ADMIN (+ /dev/ppp na VPN SSL).
+# Docker Desktop; o container do túnel roda só com NET_ADMIN (+ /dev/ppp na VPN SSL, /dev/net/tun
+# no Cisco).
 
 # openfortivpn e microsocks não têm pacote no Alpine estável: compilados aqui, em versões fixas.
 FROM alpine:3.22 AS build
@@ -22,10 +25,10 @@ RUN git clone --depth 1 -b "$MICROSOCKS" https://github.com/rofl0r/microsocks /s
 FROM alpine:3.22
 # coreutils e sed do GNU: o entrypoint usa "tail --pid" e "sed -u", que o busybox não tem
 RUN apk add --no-cache ppp-daemon libssl3 strongswan tinyproxy socat iproute2 tini kmod \
-      coreutils sed ca-certificates
+      coreutils sed ca-certificates openconnect vpnc
 COPY --from=build /out/ /
-COPY entrypoint.sh ipsec-sso.sh proxies.sh /
-RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /proxies.sh \
- && chmod +x /entrypoint.sh /ipsec-sso.sh
+COPY entrypoint.sh ipsec-sso.sh cisco.sh cisco-rota.sh proxies.sh /
+RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /cisco.sh /cisco-rota.sh /proxies.sh \
+ && chmod +x /entrypoint.sh /ipsec-sso.sh /cisco.sh /cisco-rota.sh
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
