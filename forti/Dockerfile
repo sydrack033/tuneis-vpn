@@ -4,11 +4,12 @@
 #                         navegador é feito fora (SAP MCP Hub) e chega aqui como UID + token
 #   TIPO=cisco-anyconnect Cisco AnyConnect/Secure Client (ASA/FTD) com login SSO (SAML): openconnect;
 #                         o login também é feito fora e chega aqui como o cookie da sessão
-# Nos três: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
+#   TIPO=paloalto-gp      Palo Alto GlobalProtect com usuário + senha: openconnect --protocol=gp
+# Em todos: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
 # portas fixas (SAP GUI 32NN, RFC 33NN) para quem não fala proxy.
 # kmod (modprobe) é usado só pelo container auxiliar que carrega ppp_async / esp4 no kernel do
 # Docker Desktop; o container do túnel roda só com NET_ADMIN (+ /dev/ppp na VPN SSL, /dev/net/tun
-# no Cisco).
+# no Cisco e no GlobalProtect).
 
 # openfortivpn e microsocks não têm pacote no Alpine estável: compilados aqui, em versões fixas.
 FROM alpine:3.22 AS build
@@ -27,8 +28,8 @@ FROM alpine:3.22
 RUN apk add --no-cache ppp-daemon libssl3 strongswan tinyproxy socat iproute2 tini kmod \
       coreutils sed ca-certificates openconnect vpnc
 COPY --from=build /out/ /
-COPY entrypoint.sh ipsec-sso.sh cisco.sh cisco-rota.sh proxies.sh /
-RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /cisco.sh /cisco-rota.sh /proxies.sh \
- && chmod +x /entrypoint.sh /ipsec-sso.sh /cisco.sh /cisco-rota.sh
+COPY entrypoint.sh ipsec-sso.sh cisco.sh gp.sh cisco-rota.sh proxies.sh /
+RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh /proxies.sh \
+ && chmod +x /entrypoint.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

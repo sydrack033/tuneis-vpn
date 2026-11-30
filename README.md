@@ -9,7 +9,7 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
   - **proxy SOCKS5** (navegador, Eclipse) e **proxy HTTP** (`HTTP_PROXY` / `HTTPS_PROXY`);
   - um **repasse TCP por sistema SAP**: no SAP Logon, servidor `127.0.0.1` e a instância do
     repasse; no RFC, `ashost 127.0.0.1` e o `sysnr`.
-- Três tipos de VPN, na mesma imagem (Alpine, ~60 MB):
+- Quatro tipos de VPN, na mesma imagem (Alpine, ~60 MB):
   - **VPN SSL com usuário + senha** (+ FortiToken por push ou código), pelo
     [openfortivpn](https://github.com/adrienverge/openfortivpn): `TIPO=forti-ssl`;
   - **IPsec IKEv2 com login SSO no navegador** (o "SAML" do FortiClient), pelo
@@ -25,6 +25,9 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
     container o cookie da sessão da VPN. É o mesmo caminho dos projetos abertos
     [openconnect-sso](https://github.com/vlaci/openconnect-sso) e
     [openconnect-saml](https://github.com/mschabhuettl/openconnect-saml).
+  - **Palo Alto GlobalProtect com usuário + senha** (+ código do segundo fator, se o gateway pedir),
+    pelo [openconnect](https://www.infradead.org/openconnect/globalprotect.html) (`--protocol=gp`):
+    `TIPO=paloalto-gp`. Liga pelo SAP MCP Hub.
 
 O [SAP MCP Hub](https://github.com/sydrack033/sap-mcp-hub) é a tela deste projeto: aponte o Hub
 para esta pasta e cada cliente ganha um toggle liga/desliga. O `tunel.ps1` faz o mesmo pela linha
@@ -72,6 +75,13 @@ cifrada no Hub, nunca no `.env`. Ao ligar, o Hub abre o login no seu navegador e
 Secure Client, sem `https://`) e `VPN_PORT` (normalmente 443). Sem usuário nem senha no `.env`: o
 login é numa janela do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA
 pública. Gateway que pede usuário e senha no próprio Cisco (sem SSO) ainda não é suportado.
+
+**GlobalProtect** (`TIPO=paloalto-gp`): `VPN_GATEWAY` é o portal (no app: Configurações › Geral ›
+Portal), `VPN_PORT` (443) e `VPN_USER`. A senha é digitada no Hub na hora de ligar; o código do segundo
+fator só se o gateway pedir depois da senha (push no celular não precisa). Certificado só para portal
+fora de CA pública, e aqui no formato `pin-sha256:...` (o botão Ler do gateway do Hub traz).
+`VPN_GRUPO` (opcional) escolhe o gateway pelo nome quando o portal oferece vários. O relatório de
+máquina (HIP) não é enviado: gateway que exige HIP pode recusar ou limitar o acesso.
 
 **Certificado:** gateway com certificado de fábrica do FortiGate (não é de CA pública) recusa a
 primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e cole em

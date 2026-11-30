@@ -1,5 +1,5 @@
 #!/bin/sh
-# Script de rede do openconnect (--script) no cisco.sh. Chama o vpnc-script de sempre para o
+# Script de rede do openconnect (--script) no cisco.sh e no gp.sh. Chama o vpnc-script de sempre para o
 # tun0 e as rotas, mas tira o DNS dele: o vpnc-script troca o /etc/resolv.conf por outro arquivo
 # (mv), o que nao funciona no resolv.conf que o Docker monta. Os DNS e o dominio da VPN vao para
 # /run/cisco-dns/resolv.conf e o dns_so_da_vpn (proxies.sh) copia de la, como no IPsec.
