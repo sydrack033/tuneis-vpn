@@ -7,10 +7,13 @@
 DNS_ARQ=/run/cisco-dns/resolv.conf
 
 if [ "${reason:-}" = connect ]; then
+  # "if", nao "[ ] && echo": sem dominio o && devolvia falso, o bloco tambem, e o mv nao
+  # acontecia -- a VPN ficava sem DNS (GlobalProtect sem dominio de busca, 30.11.2026)
   {
     for ns in ${INTERNAL_IP4_DNS:-}; do echo "nameserver $ns"; done
-    [ -n "${CISCO_DEF_DOMAIN:-}" ] && echo "search $CISCO_DEF_DOMAIN"
-  } > "$DNS_ARQ.tmp" && mv "$DNS_ARQ.tmp" "$DNS_ARQ"
+    if [ -n "${CISCO_DEF_DOMAIN:-}" ]; then echo "search $CISCO_DEF_DOMAIN"; fi
+  } > "$DNS_ARQ.tmp"
+  mv "$DNS_ARQ.tmp" "$DNS_ARQ"
 fi
 INTERNAL_IP4_DNS=
 INTERNAL_IP6_DNS=

@@ -50,7 +50,11 @@ log "segredos lidos"
 
 set --
 for c in ${VPN_TRUSTED_CERT:-}; do set -- "$@" --servercert "$c"; done
-[ -n "${VPN_GRUPO:-}" ] && set -- "$@" --authgroup "$VPN_GRUPO"
+# O gateway vai SEMPRE escolhido: VPN_GRUPO ou, sem ele, o proprio portal (costuma estar na lista).
+# Sem --authgroup, com o codigo na entrada padrao o openconnect PERGUNTA o gateway quando o portal
+# oferece mais de um -- e o codigo vira a resposta ("Auth choice ... not available"; medido num
+# portal com 4 gateways em 30.11.2026). Nome que nao esta na lista: o log mostra a lista.
+set -- "$@" --authgroup "${VPN_GRUPO:-$VPN_GATEWAY}"
 
 log "conectando em $VPN_GATEWAY:$VPN_PORT como $VPN_USER"
 # sem codigo: --non-inter (nenhuma pergunta a mais); com codigo: a 2a linha responde o desafio
