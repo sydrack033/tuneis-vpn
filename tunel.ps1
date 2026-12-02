@@ -213,7 +213,7 @@ function Find-Navegador {
 }
 
 function Assert-Container($cfg) {
-    if ($cfg.TIPO -notin @('forti-ssl', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) {
+    if ($cfg.TIPO -notin @('forti-ssl', 'forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) {
         throw "$($cfg.Nome) usa o FortiClient do Windows (não há container). Conecte pelo FortiClient."
     }
     $c = "tunel-$($cfg.Nome)"
@@ -230,8 +230,8 @@ function Invoke-Subir($cfg) {
         Write-Host "Essa VPN fica no FortiClient do Windows: conecte por lá (perfil '$($cfg.PERFIL_FORTICLIENT)')."
         return
     }
-    if ($cfg.TIPO -in @('forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) {
-        # login SSO (IPsec do FortiGate ou Cisco) e GlobalProtect: quem liga é o SAP MCP Hub
+    if ($cfg.TIPO -in @('forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) {
+        # login SSO (VPN SSL ou IPsec do FortiGate, Cisco) e GlobalProtect: quem liga é o SAP MCP Hub
         Write-Host "$($cfg.Nome.ToUpper()) entra com login SSO no navegador: ligue pelo SAP MCP Hub (tela do cliente > Túnel VPN). Status, log, testar e descer funcionam por aqui."
         return
     }
@@ -344,7 +344,7 @@ function Invoke-Subir($cfg) {
 }
 
 function Invoke-Descer($cfg) {
-    if ($cfg.TIPO -notin @('forti-ssl', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) { Write-Host 'Essa VPN fica no FortiClient do Windows: desconecte por lá.'; return }
+    if ($cfg.TIPO -notin @('forti-ssl', 'forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) { Write-Host 'Essa VPN fica no FortiClient do Windows: desconecte por lá.'; return }
     $c = "tunel-$($cfg.Nome)"
     if (-not (Get-Estado $c)) { Write-Host 'Já estava desligado.'; return }
     Remove-Tunel $c 15
@@ -398,7 +398,7 @@ function Invoke-Log($cfg) {
 }
 
 function Invoke-Senha($cfg) {
-    if ($cfg.TIPO -in @('forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) { throw 'Essa VPN liga pelo SAP MCP Hub: a senha fica lá (cifrada), não aqui.' }
+    if ($cfg.TIPO -in @('forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) { throw 'Essa VPN liga pelo SAP MCP Hub: a senha fica lá (cifrada), não aqui.' }
     if ($cfg.TIPO -ne 'forti-ssl') { throw 'Essa VPN usa o FortiClient do Windows; a senha fica com ele.' }
     $arq = Join-Path $DirSegredos "$($cfg.Nome).senha"
     Write-Segredo $arq (Read-Segredo ("Senha da VPN {0} para guardar" -f $cfg.Nome.ToUpper()))

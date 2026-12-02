@@ -1,5 +1,7 @@
 # Túnel de VPN de cliente isolado num container (Alpine, imagem pequena).
 #   TIPO=forti-ssl        VPN SSL do FortiGate com usuário + senha (+ FortiToken): openfortivpn
+#   TIPO=forti-ssl-sso    VPN SSL do FortiGate com login SSO (SAML): openfortivpn --cookie-on-stdin;
+#                         o login é feito fora (SAP MCP Hub) e chega aqui como o cookie SVPNCOOKIE
 #   TIPO=forti-ipsec-sso  IPsec IKEv2 do FortiGate com login SSO (SAML): strongSwan; o login no
 #                         navegador é feito fora (SAP MCP Hub) e chega aqui como UID + token
 #   TIPO=cisco-anyconnect Cisco AnyConnect/Secure Client (ASA/FTD) com login SSO (SAML): openconnect;
@@ -28,8 +30,8 @@ FROM alpine:3.22
 RUN apk add --no-cache ppp-daemon libssl3 strongswan tinyproxy socat iproute2 tini kmod \
       coreutils sed ca-certificates openconnect vpnc
 COPY --from=build /out/ /
-COPY entrypoint.sh ipsec-sso.sh cisco.sh gp.sh cisco-rota.sh proxies.sh /
-RUN sed -i 's/\r$//' /entrypoint.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh /proxies.sh \
- && chmod +x /entrypoint.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh
+COPY entrypoint.sh forti-sso.sh ipsec-sso.sh cisco.sh gp.sh cisco-rota.sh proxies.sh /
+RUN sed -i 's/\r$//' /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh /proxies.sh \
+ && chmod +x /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]

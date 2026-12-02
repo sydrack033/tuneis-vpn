@@ -9,9 +9,14 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
   - **proxy SOCKS5** (navegador, Eclipse) e **proxy HTTP** (`HTTP_PROXY` / `HTTPS_PROXY`);
   - um **repasse TCP por sistema SAP**: no SAP Logon, servidor `127.0.0.1` e a instância do
     repasse; no RFC, `ashost 127.0.0.1` e o `sysnr`.
-- Quatro tipos de VPN, na mesma imagem (Alpine, ~60 MB):
+- Cinco tipos de VPN, na mesma imagem (Alpine, ~60 MB):
   - **VPN SSL com usuário + senha** (+ FortiToken por push ou código), pelo
     [openfortivpn](https://github.com/adrienverge/openfortivpn): `TIPO=forti-ssl`;
+  - **VPN SSL com login SSO** (o perfil do FortiClient com "Enable Single Sign On (SSO) for VPN
+    Tunnel", que abre a página da Microsoft ou de outro provedor), pelo mesmo openfortivpn
+    (`--cookie-on-stdin`): `TIPO=forti-ssl-sso`. O SAP MCP Hub faz o login numa janela dele e
+    entrega ao container o cookie da sessão (`SVPNCOOKIE`). É o caminho do projeto aberto
+    [openfortivpn-webview](https://github.com/gm-vm/openfortivpn-webview).
   - **IPsec IKEv2 com login SSO no navegador** (o "SAML" do FortiClient), pelo
     [strongSwan](https://www.strongswan.org/): `TIPO=forti-ipsec-sso`. O login acontece no
     navegador e o token chega ao container; quem faz isso é o SAP MCP Hub (o `tunel.ps1` só
@@ -71,6 +76,10 @@ pelo Windows, e no `tunel.ps1` com `senha <nome>`.
 "Local ID" do perfil, se houver). A chave pré-compartilhada (PSK) vem da TI do cliente e fica
 cifrada no Hub, nunca no `.env`. Ao ligar, o Hub abre o login no seu navegador e o túnel sobe sozinho.
 
+**VPN SSL com login SSO** (`TIPO=forti-ssl-sso`): `VPN_GATEWAY` (o "Remote Gateway" do perfil, sem
+`https://`) e `VPN_PORT` (normalmente 443). Sem usuário nem senha no `.env`: o login é numa janela
+do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA pública.
+
 **Cisco com login SSO** (`TIPO=cisco-anyconnect`): `VPN_GATEWAY` (o endereço do servidor no Cisco
 Secure Client, sem `https://`) e `VPN_PORT` (normalmente 443). Sem usuário nem senha no `.env`: o
 login é numa janela do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA
@@ -119,8 +128,11 @@ primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e
 - A senha chega ao container por um arquivo em `segredos\` restrito ao seu usuário do Windows,
   montado só para leitura e apagado assim que o gateway aceita. O código do FortiToken vai só
   naquela conexão.
-- O container roda com `NET_ADMIN` + `/dev/ppp`. O `ppp_async` é carregado por um container
-  auxiliar `--privileged` de vida curta, porque o kernel do Docker Desktop vem sem ele.
+- Nos tipos de login SSO (`forti-ssl-sso`, `forti-ipsec-sso`, `cisco-anyconnect`) não há senha: o
+  mesmo arquivo leva o token ou o cookie do login, de uso único, e é apagado assim que o container lê.
+- O container da VPN SSL (`forti-ssl`, `forti-ssl-sso`) roda com `NET_ADMIN` + `/dev/ppp`. O
+  `ppp_async` é carregado por um container auxiliar `--privileged` de vida curta, porque o kernel
+  do Docker Desktop vem sem ele.
 
 ## O que nunca entra no repositório
 

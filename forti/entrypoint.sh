@@ -11,10 +11,12 @@ set -eu
 
 log() { echo "[tunel] $*"; }
 
-# IPsec com login SSO (strongSwan), Cisco AnyConnect e GlobalProtect (openconnect) têm o seu próprio caminho. Sem TIPO (o SAP MCP Hub até a
-# 1.0.33 e o tunel.ps1 antigo não mandam) é a VPN SSL de sempre.
+# IPsec com login SSO (strongSwan), VPN SSL com login SSO (cookie da sessão), Cisco AnyConnect e
+# GlobalProtect (openconnect) têm o seu próprio caminho. Sem TIPO (o SAP MCP Hub até a 1.0.33 e o
+# tunel.ps1 antigo não mandam) é a VPN SSL de sempre.
 case "${TIPO:-forti-ssl}" in
   forti-ipsec-sso) exec /ipsec-sso.sh ;;
+  forti-ssl-sso) exec /forti-sso.sh ;;
   cisco-anyconnect) exec /cisco.sh ;;
   paloalto-gp) exec /gp.sh ;;
 esac
