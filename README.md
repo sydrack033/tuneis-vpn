@@ -67,6 +67,7 @@ Cada túnel é um arquivo `clientes\<nome>.env`. O jeito fácil é o Hub: tela d
 | `VPN_TRUSTED_CERT` | só se o certificado do gateway não for de CA pública (veja abaixo) |
 | `SOCKS_PORT`, `HTTP_PORT` | portas livres no seu Windows, diferentes das dos outros túneis |
 | `REPASSE` | um por sistema: `porta_local host:porta  # SID` (GUI 32NN, RFC 33NN) |
+| `HOST` | opcional, um por servidor que o DNS da VPN não resolve (o cliente manda pôr no hosts do Windows): `IP nome [outro_nome...]` (SAP MCP Hub 1.0.49+) |
 
 A senha **nunca** fica no `.env`. Ela é digitada na hora de ligar. No Hub dá para guardá-la cifrada
 pelo Windows, e no `tunel.ps1` com `senha <nome>`.
@@ -115,7 +116,7 @@ primeira conexão e mostra o SHA-256 dele. Confira o valor com a TI do cliente e
 | "O kernel do Docker recusou o PPP" | Ligue de novo: o `ppp_async` é carregado a cada conexão. Se repetir, reinicie o Docker Desktop |
 | "O certificado do gateway mudou" | Confirme o novo valor com a TI do cliente e troque `VPN_TRUSTED_CERT` |
 | "Usuário, senha ou código recusados" | Confira antes de tentar de novo: tentativas erradas contam para o bloqueio do usuário no gateway |
-| Nome do servidor não responde, mas o IP sim | O DNS da VPN não chegou ao container: troque o nome pelo IP no `REPASSE` |
+| Nome do servidor não responde, mas o IP sim | O DNS da VPN não resolve esse nome (às vezes nem no FortiClient: o cliente manda pôr no hosts do Windows). Ponha uma linha `HOST=IP nome` no `.env` e ligue de novo; o nome continua no `REPASSE` |
 | Porta já em uso | Outro túnel ou programa usa a porta: troque no `.env` ou desligue o outro |
 
 ## Como funciona

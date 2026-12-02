@@ -67,7 +67,7 @@ function Read-Cliente([string]$Nome) {
     if (-not $real) { throw "Não achei o cliente '$Nome'. Disponíveis: $((Get-Clientes) -join ', ')" }
     $Nome = $real
     $arq = Join-Path $DirClientes "$Nome.env"
-    $cfg = @{ Nome = $Nome; Repasses = @() }
+    $cfg = @{ Nome = $Nome; Repasses = @(); Hosts = @() }
     foreach ($linha in Get-Content $arq) {
         $l = $linha.Trim()
         if (-not $l -or $l.StartsWith('#')) { continue }
@@ -82,6 +82,11 @@ function Read-Cliente([string]$Nome) {
             $p = $valor -split '\s+'
             if ($p.Count -ne 2) { throw "REPASSE inválido em ${arq}: '$linha'" }
             $cfg.Repasses += [pscustomobject]@{ Local = [int]$p[0]; Destino = $p[1]; Nota = $coment }
+        } elseif ($chave -eq 'HOST') {
+            # nome que o DNS da VPN não resolve: IP nome [outro_nome...] -> --add-host
+            $p = @($valor -split '\s+' | Where-Object { $_ })
+            if ($p.Count -lt 2 -or $p[0] -notmatch '^\d{1,3}(\.\d{1,3}){3}$') { throw "HOST inválido em ${arq}: '$linha'" }
+            $cfg.Hosts += [pscustomobject]@{ Ip = $p[0]; Nomes = @($p[1..($p.Count - 1)]) }
         } else {
             $cfg[$chave] = $valor
         }
@@ -267,6 +272,7 @@ function Invoke-Subir($cfg) {
         '-p', "127.0.0.1:$($cfg.SOCKS_PORT):1080",
         '-p', "127.0.0.1:$($cfg.HTTP_PORT):8888")
     foreach ($r in $cfg.Repasses) { $a += @('-p', ("127.0.0.1:{0}:{0}" -f $r.Local)) }
+    foreach ($h in $cfg.Hosts) { foreach ($n in $h.Nomes) { $a += @('--add-host', ("{0}:{1}" -f $n, $h.Ip)) } }
     $a += @('-e', "VPN_GATEWAY=$($cfg.VPN_GATEWAY)",
         '-e', "VPN_PORT=$($cfg.VPN_PORT)",
         '-e', "VPN_USER=$($cfg.VPN_USER)",
