@@ -26,6 +26,20 @@ RUN git clone --depth 1 -b "$OPENFORTIVPN" https://github.com/adrienverge/openfo
  && make -j"$(nproc)" && make install DESTDIR=/out
 RUN git clone --depth 1 -b "$MICROSOCKS" https://github.com/rofl0r/microsocks /src/microsocks \
  && make -C /src/microsocks && install -D -m 0755 /src/microsocks/microsocks /out/usr/bin/microsocks
+# openconnect novo SO para o cisco-senha, em /opt/openconnect (estatico na libopenconnect: nao
+# mexe no openconnect 9.12 do pacote, que o cisco.sh e o gp.sh continuam usando). O 9.12 assina o
+# STRAP do Cisco com o "tls-unique" do TLS 1.2 mesmo quando o gateway fala TLS 1.3, e o ASA recusa
+# o tunel: login aceito e "CONNECT 401 / Cookie was rejected" (corrigido no commit 94e0b16,
+# issue #659 do openconnect; medido num ASA de cliente em 09.12.2026).
+ARG OPENCONNECT=v9.21
+RUN apk add --no-cache libtool libxml2-dev zlib-dev lz4-dev linux-headers gettext-dev \
+ && git clone --depth 1 -b "$OPENCONNECT" https://gitlab.com/openconnect/openconnect.git /src/openconnect \
+ && cd /src/openconnect && ./autogen.sh \
+ && ./configure --prefix=/opt/openconnect --disable-shared --disable-nls --without-gnutls \
+      --with-vpnc-script=/etc/vpnc/vpnc-script --without-libproxy --without-stoken \
+      --without-libpcsclite --without-libpskc \
+ && make -j"$(nproc)" openconnect \
+ && install -D -m 0755 openconnect /out/opt/openconnect/openconnect
 
 FROM alpine:3.22
 # coreutils e sed do GNU: o entrypoint usa "tail --pid" e "sed -u", que o busybox não tem

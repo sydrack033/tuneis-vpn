@@ -37,6 +37,8 @@ LOG=/run/vpn.log
 ENTRADA=/run/openconnect-entrada
 PRONTO=/run/cisco-pronto
 DNS_ARQ=/run/cisco-dns/resolv.conf
+# openconnect novo, compilado na imagem (o 9.12 do pacote falha com gateway em TLS 1.3: ver o Dockerfile)
+OPENCONNECT=/opt/openconnect/openconnect
 # o mesmo cliente que o cisco.sh anuncia
 VERSAO_CLIENTE="${CISCO_VERSAO:-4.10.07073}"
 # o que o ASA (e o ocserv) dizem quando a senha ou o codigo nao passam
@@ -72,7 +74,7 @@ for c in ${VPN_TRUSTED_CERT:-}; do set -- "$@" --servercert "$c"; done
 URL="https://$VPN_GATEWAY:$VPN_PORT/${VPN_GRUPO:-}"
 
 log "conectando em $VPN_GATEWAY:$VPN_PORT${VPN_GRUPO:+ (grupo $VPN_GRUPO)} como $VPN_USER"
-openconnect -v --protocol=anyconnect --user="$VPN_USER" --passwd-on-stdin \
+"$OPENCONNECT" -v --protocol=anyconnect --user="$VPN_USER" --passwd-on-stdin \
   --useragent "AnyConnect Windows $VERSAO_CLIENTE" --version-string "$VERSAO_CLIENTE" \
   --os=win --interface tun0 --script /cisco-rota.sh "$@" "$URL" < "$ENTRADA" >> "$LOG" 2>&1 &
 VPN_PID=$!
