@@ -218,6 +218,7 @@ function Find-Navegador {
 }
 
 function Assert-Container($cfg) {
+    if ($cfg.TIPO -eq 'forcepoint-windows') { throw "$($cfg.Nome) usa o Forcepoint do Windows (não há container). Conecte por lá; o SAP MCP Hub mostra o estado." }
     if ($cfg.TIPO -notin @('forti-ssl', 'forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) {
         throw "$($cfg.Nome) usa o FortiClient do Windows (não há container). Conecte pelo FortiClient."
     }
@@ -230,6 +231,10 @@ function Assert-Container($cfg) {
 # ---------------------------------------------------------------- ações
 
 function Invoke-Subir($cfg) {
+    if ($cfg.TIPO -eq 'forcepoint-windows') {
+        Write-Host "Essa VPN fica no Forcepoint do Windows: conecte por lá (perfil '$($cfg.PERFIL_FORCEPOINT)'). O SAP MCP Hub mostra o IP virtual e os destinos."
+        return
+    }
     if ($cfg.TIPO -eq 'forticlient-windows') {
         Show-FortiClientWindows $cfg
         Write-Host "Essa VPN fica no FortiClient do Windows: conecte por lá (perfil '$($cfg.PERFIL_FORTICLIENT)')."
@@ -350,6 +355,7 @@ function Invoke-Subir($cfg) {
 }
 
 function Invoke-Descer($cfg) {
+    if ($cfg.TIPO -eq 'forcepoint-windows') { Write-Host 'Essa VPN fica no Forcepoint do Windows: desconecte por lá.'; return }
     if ($cfg.TIPO -notin @('forti-ssl', 'forti-ssl-sso', 'forti-ipsec-sso', 'cisco-anyconnect', 'paloalto-gp')) { Write-Host 'Essa VPN fica no FortiClient do Windows: desconecte por lá.'; return }
     $c = "tunel-$($cfg.Nome)"
     if (-not (Get-Estado $c)) { Write-Host 'Já estava desligado.'; return }
@@ -361,6 +367,7 @@ function Invoke-Status {
     foreach ($nome in Get-Clientes) {
         $cfg = Read-Cliente $nome
         if ($cfg.TIPO -eq 'forticlient-windows') { Show-FortiClientWindows $cfg; continue }
+        if ($cfg.TIPO -eq 'forcepoint-windows') { Write-Host ("{0,-10} Forcepoint do Windows: IP virtual e destinos no SAP MCP Hub" -f $nome) -ForegroundColor DarkGray; continue }
         $estado = Get-Estado "tunel-$nome"
         $ip = $null
         if ($estado -eq 'running') { $ip = Get-IpVpn "tunel-$nome" }
