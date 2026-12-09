@@ -30,6 +30,8 @@ SAP a vários clientes e precisa da VPN de cada um sem trocar a do Windows a tod
     container o cookie da sessão da VPN. É o mesmo caminho dos projetos abertos
     [openconnect-sso](https://github.com/vlaci/openconnect-sso) e
     [openconnect-saml](https://github.com/mschabhuettl/openconnect-saml).
+  - **Cisco AnyConnect / Secure Client com usuário + senha** (+ segundo fator, ex. DUO), pelo
+    openconnect: `TIPO=cisco-senha`. Liga pelo SAP MCP Hub.
   - **Palo Alto GlobalProtect com usuário + senha** (+ código do segundo fator, se o gateway pedir),
     pelo [openconnect](https://www.infradead.org/openconnect/globalprotect.html) (`--protocol=gp`):
     `TIPO=paloalto-gp`. Liga pelo SAP MCP Hub.
@@ -84,7 +86,17 @@ do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA p�
 **Cisco com login SSO** (`TIPO=cisco-anyconnect`): `VPN_GATEWAY` (o endereço do servidor no Cisco
 Secure Client, sem `https://`) e `VPN_PORT` (normalmente 443). Sem usuário nem senha no `.env`: o
 login é numa janela do Hub. O certificado só vai em `VPN_TRUSTED_CERT` se o gateway não usar CA
-pública. Gateway que pede usuário e senha no próprio Cisco (sem SSO) ainda não é suportado.
+pública. Gateway que pede usuário e senha no próprio Cisco é o tipo abaixo.
+
+**Cisco com usuário e senha** (`TIPO=cisco-senha`): `VPN_GATEWAY` (o endereço do servidor no Cisco
+Secure Client, sem `https://`), `VPN_PORT` (443) e `VPN_USER`. `VPN_GRUPO` é o "UserGroup" do perfil
+XML do Cisco (vai no fim da URL, como o cliente da Cisco faz); vazio se o perfil não tiver. A senha é
+digitada no Hub na hora de ligar. Segundo fator: push no celular não precisa de nada (o gateway espera
+a aprovação); o código só é mandado se o gateway pedir depois da senha. Senha recusada não é reenviada:
+o script segura o código e derruba a conexão ao ver "Login failed", em vez de deixar o openconnect
+mandar o código como se fosse outra senha (uma tentativa a mais contra o bloqueio da conta).
+Certificado só para gateway fora de CA pública, no formato `pin-sha256:...`. Checagem de postura
+(HostScan) não é feita: gateway que exige recusa.
 
 **GlobalProtect** (`TIPO=paloalto-gp`): `VPN_GATEWAY` é o portal (no app: Configurações › Geral ›
 Portal), `VPN_PORT` (443) e `VPN_USER`. A senha é digitada no Hub na hora de ligar; o código do segundo

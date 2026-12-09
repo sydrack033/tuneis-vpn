@@ -6,6 +6,8 @@
 #                         navegador é feito fora (SAP MCP Hub) e chega aqui como UID + token
 #   TIPO=cisco-anyconnect Cisco AnyConnect/Secure Client (ASA/FTD) com login SSO (SAML): openconnect;
 #                         o login também é feito fora e chega aqui como o cookie da sessão
+#   TIPO=cisco-senha      Cisco AnyConnect/Secure Client com usuário + senha (+ segundo fator, ex.
+#                         DUO): openconnect --protocol=anyconnect
 #   TIPO=paloalto-gp      Palo Alto GlobalProtect com usuário + senha: openconnect --protocol=gp
 # Em todos: microsocks (SOCKS5) e tinyproxy (HTTP) expõem a rede do cliente, e o socat repassa
 # portas fixas (SAP GUI 32NN, RFC 33NN) para quem não fala proxy.
@@ -30,8 +32,8 @@ FROM alpine:3.22
 RUN apk add --no-cache ppp-daemon libssl3 strongswan tinyproxy socat iproute2 tini kmod \
       coreutils sed ca-certificates openconnect vpnc
 COPY --from=build /out/ /
-COPY entrypoint.sh forti-sso.sh ipsec-sso.sh cisco.sh gp.sh cisco-rota.sh proxies.sh /
-RUN sed -i 's/\r$//' /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh /proxies.sh \
- && chmod +x /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /gp.sh /cisco-rota.sh
+COPY entrypoint.sh forti-sso.sh ipsec-sso.sh cisco.sh cisco-senha.sh gp.sh cisco-rota.sh proxies.sh /
+RUN sed -i 's/\r$//' /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /cisco-senha.sh /gp.sh /cisco-rota.sh /proxies.sh \
+ && chmod +x /entrypoint.sh /forti-sso.sh /ipsec-sso.sh /cisco.sh /cisco-senha.sh /gp.sh /cisco-rota.sh
 
 ENTRYPOINT ["/sbin/tini", "--", "/entrypoint.sh"]
