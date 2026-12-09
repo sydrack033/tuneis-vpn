@@ -16,6 +16,11 @@
 # para numa pergunta, o script olha o log: com "Login failed" ele derruba sem responder; sem
 # isso, responde UMA vez com o codigo (ou derruba, se nao houver codigo).
 #
+# O openconnect roda com -v: o log ganha os cabecalhos das respostas do gateway, que dizem por que
+# ele recusou o tunel depois de aceitar o login (CONNECT 401). Senha nao aparece e o cookie da
+# sessao sai como <elided> (conferido no ocserv falso); o corpo das respostas (com o token) so
+# sairia com --dump-http-traffic, que NAO e usado.
+#
 # Ambiente: VPN_GATEWAY, VPN_PORT (padrao 443), VPN_USER, VPN_GRUPO (opcional),
 # VPN_TRUSTED_CERT (opcional, pin-sha256:<base64> de quem nao usa CA publica), VPN_OTP
 # (opcional), FORWARDS (repasses). Marcas do log: TUNEL_OK ip=<ip>, TUNEL_FALHOU: <motivo>,
@@ -67,7 +72,7 @@ for c in ${VPN_TRUSTED_CERT:-}; do set -- "$@" --servercert "$c"; done
 URL="https://$VPN_GATEWAY:$VPN_PORT/${VPN_GRUPO:-}"
 
 log "conectando em $VPN_GATEWAY:$VPN_PORT${VPN_GRUPO:+ (grupo $VPN_GRUPO)} como $VPN_USER"
-openconnect --protocol=anyconnect --user="$VPN_USER" --passwd-on-stdin \
+openconnect -v --protocol=anyconnect --user="$VPN_USER" --passwd-on-stdin \
   --useragent "AnyConnect Windows $VERSAO_CLIENTE" --version-string "$VERSAO_CLIENTE" \
   --os=win --interface tun0 --script /cisco-rota.sh "$@" "$URL" < "$ENTRADA" >> "$LOG" 2>&1 &
 VPN_PID=$!
